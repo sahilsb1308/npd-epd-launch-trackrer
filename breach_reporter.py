@@ -41,13 +41,15 @@ COL_PRODUCT_CODE = 6   # G
 COL_OVERALL_PLAN = 27  # AB — overall plan date
 COL_OVERALL_ACT  = 28  # AC — overall actual date
 
-# (team_label, plan_col, given_col, actual_col, owner_col) — 0-based
+# (team_label, plan_col, given_col, actual_col, owner_col, prereq_actual_col) — 0-based
+# prereq_actual_col: the actual-date column of the PREVIOUS stage that must be filled
+# before this team's pendency is counted (sequential delivery chain: LMN→OPQ→RST→UVW→XYZ)
 TEAMS = [
-    ("NPD Team",           11, 12, 13, COL_NPD_OWNER),    # L, M, N → col B
-    ("Content Team",       14, 15, 16, COL_CONTENT_OWN),  # O, P, Q → col C
-    ("Legal",              17, 18, 19, COL_NPD_OWNER),    # R, S, T → col B
-    ("Design Team",        20, 21, 22, COL_DESIGNER),     # U, V, W → col D
-    ("Ready Date (China)", 23, 24, 25, COL_NPD_OWNER),    # X, Y, Z → col B
+    ("NPD Team",           11, 12, 13, COL_NPD_OWNER,   None),  # L M N — no prereq
+    ("Content Team",       14, 15, 16, COL_CONTENT_OWN, 13),    # O P Q — prereq: N
+    ("Legal",              17, 18, 19, COL_NPD_OWNER,   16),    # R S T — prereq: Q
+    ("Design Team",        20, 21, 22, COL_DESIGNER,    19),    # U V W — prereq: T
+    ("Ready Date (China)", 23, 24, 25, COL_NPD_OWNER,   22),    # X Y Z — prereq: W
 ]
 
 # ─── AUTOMATION TAB HEADERS ───────────────────────────────────────────────────
@@ -150,25 +152,39 @@ def main(dry_run: bool = False) -> None:
         product_code = get_cell(row, COL_PRODUCT_CODE)
         npd_owner    = get_cell(row, COL_NPD_OWNER) or "Unknown"
 
-        # ── Pending: check each team's given date independently ──────────
-        for team_label, plan_col, given_col, actual_col, owner_col in TEAMS:
+        # ── Pending: sequential chain LMN → OPQ → RST → UVW → XYZ ─────
+        for team_label, plan_col, given_col, actual_col, owner_col, prereq_col in TEAMS:
+            # Skip if the previous stage hasn't delivered yet
+            if prereq_col is not None and not parse_date(get_cell(row, prereq_col)):
+                continue
+
             plan_date   = parse_date(get_cell(row, plan_col))
             given_date  = parse_date(get_cell(row, given_col))
             actual_date = parse_date(get_cell(row, actual_col))
             team_owner  = get_cell(row, owner_col) or "Unknown"
 
-            if given_date and not actual_date and given_date < today:
-                days_overdue = (today - given_date).days
-                breach_rows.append([
-                    "Pending (Not Delivered)",
-                    product, product_code, brand, team_owner, team_label,
-                    plan_date.strftime("%d-%b") if plan_date else "",
-                    given_date.strftime("%d-%b"),
-                    "",
-                    str(days_overdue),
-                    "",
-                    today.strftime("%d-%b-%Y"),
-                ])
+            if actual_date:
+                continue  # already delivered
+
+            if given_date and given_date < today:
+                # Given date set and passed — compute days overdue
+                days_overdue = str((today - given_date).days)
+            elif not given_date and plan_date and plan_date < today:
+                # Given date not set but plan date passed — flag as pending, no days count
+                days_overdue = ""
+            else:
+                continue
+
+            breach_rows.append([
+                "Pending (Not Delivered)",
+                product, product_code, brand, team_owner, team_label,
+                plan_date.strftime("%d-%b") if plan_date else "",
+                given_date.strftime("%d-%b") if given_date else "",
+                "",
+                days_overdue,
+                "",
+                today.strftime("%d-%b-%Y"),
+            ])
 
         # ── Delivered Late: overall AB (plan) vs AC (actual) ─────────────
         overall_plan = parse_date(get_cell(row, COL_OVERALL_PLAN))
