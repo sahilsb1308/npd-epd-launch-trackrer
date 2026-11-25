@@ -40,6 +40,7 @@ COL_PRODUCT_NAME = 5   # F
 COL_PRODUCT_CODE = 6   # G
 COL_OVERALL_PLAN = 27  # AB — overall plan date
 COL_OVERALL_ACT  = 28  # AC — overall actual date
+COL_CANCELLED    = 35  # AJ — cancelled flag
 
 # (team_label, plan_col, given_col, actual_col, owner_col, prereq_actual_col) — 0-based
 # prereq_actual_col: the actual-date column of the PREVIOUS stage that must be filled
@@ -132,7 +133,7 @@ def main(dry_run: bool = False) -> None:
         .values()
         .get(
             spreadsheetId=SPREADSHEET_ID,
-            range="Planned vs Actual!A4:AH300",
+            range="Planned vs Actual!A4:AJ300",
         )
         .execute()
     )
@@ -148,6 +149,9 @@ def main(dry_run: bool = False) -> None:
 
         if not product:
             continue
+
+        if get_cell(row, COL_CANCELLED):
+            continue  # skip cancelled products
 
         product_code = get_cell(row, COL_PRODUCT_CODE)
         npd_owner    = get_cell(row, COL_NPD_OWNER) or "Unknown"
