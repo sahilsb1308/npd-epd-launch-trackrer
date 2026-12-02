@@ -38,19 +38,20 @@ COL_CONTENT_OWN  = 2   # C — Content team owner
 COL_DESIGNER     = 3   # D — Designer
 COL_PRODUCT_NAME = 5   # F
 COL_PRODUCT_CODE = 6   # G
-COL_OVERALL_PLAN = 27  # AB — overall plan date
-COL_OVERALL_ACT  = 28  # AC — overall actual date
-COL_CANCELLED    = 35  # AJ — cancelled flag
+COL_OVERALL_PLAN = 23  # X — plan delivery date at WH
+COL_OVERALL_ACT  = 24  # Y — actual delivery date at WH
+COL_CANCELLED    = 31  # AF — cancelled flag
 
 # (team_label, plan_col, given_col, actual_col, owner_col, prereq_actual_col) — 0-based
-# prereq_actual_col: the actual-date column of the PREVIOUS stage that must be filled
-# before this team's pendency is counted (sequential delivery chain: LMN→OPQ→RST→UVW→XYZ)
+# New sheet structure: each team has 2 cols only (plan + actual, no separate given date)
+# given_col == plan_col since there is no separate given date column
+# Sequential chain: L→M (NPD) → N→O (Content) → P→Q (Legal) → R→S (Design) → T→V (China)
 TEAMS = [
-    ("NPD Team",           11, 12, 13, COL_NPD_OWNER,   None),  # L M N — no prereq
-    ("Content Team",       14, 15, 16, COL_CONTENT_OWN, 13),    # O P Q — prereq: N
-    ("Legal",              17, 18, 19, COL_NPD_OWNER,   16),    # R S T — prereq: Q
-    ("Design Team",        20, 21, 22, COL_DESIGNER,    19),    # U V W — prereq: T
-    ("Ready Date (China)", 23, 24, 25, COL_NPD_OWNER,   22),    # X Y Z — prereq: W
+    ("NPD Team",           11, 11, 12, COL_NPD_OWNER,   None),  # L=plan, M=actual — no prereq
+    ("Content Team",       13, 13, 14, COL_CONTENT_OWN, 12),    # N=plan, O=actual — prereq: M
+    ("Legal",              15, 15, 16, COL_NPD_OWNER,   14),    # P=plan, Q=actual — prereq: O
+    ("Design Team",        17, 17, 18, COL_DESIGNER,    16),    # R=plan, S=actual — prereq: Q
+    ("Ready Date (China)", 19, 19, 21, COL_NPD_OWNER,   18),    # T=plan, V=actual — prereq: S
 ]
 
 # ─── AUTOMATION TAB HEADERS ───────────────────────────────────────────────────
