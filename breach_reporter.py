@@ -158,9 +158,9 @@ def main(dry_run: bool = False) -> None:
         npd_owner    = get_cell(row, COL_NPD_OWNER) or "Unknown"
 
         # ── Pending: sequential chain LMN → OPQ → RST → UVW → XYZ ─────
-        for team_label, plan_col, given_col, actual_col, owner_col, prereq_col in TEAMS:
-            # Skip if the previous stage hasn't delivered yet
-            if prereq_col is not None and not parse_date(get_cell(row, prereq_col)):
+        for idx, (team_label, plan_col, given_col, actual_col, owner_col, prereq_col) in enumerate(TEAMS):
+            # Skip if any earlier stage in the chain hasn't delivered yet
+            if any(not parse_date(get_cell(row, TEAMS[j][3])) for j in range(idx)):
                 continue
 
             plan_date   = parse_date(get_cell(row, plan_col))
