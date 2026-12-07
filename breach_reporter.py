@@ -36,6 +36,7 @@ COL_BRAND        = 0   # A
 COL_NPD_OWNER    = 1   # B — NPD owner
 COL_CONTENT_OWN  = 2   # C — Content team owner
 COL_DESIGNER     = 3   # D — Designer
+COL_NPD_EPD      = 4   # E — NPD or EPD
 COL_PRODUCT_NAME = 5   # F
 COL_PRODUCT_CODE = 6   # G
 COL_OVERALL_PLAN = 23  # X — plan delivery date at WH
@@ -57,7 +58,7 @@ TEAMS = [
 # ─── AUTOMATION TAB HEADERS ───────────────────────────────────────────────────
 
 AUTO_HEADERS = [
-    "Type", "Product", "Product Code", "Brand", "Owner", "Team",
+    "Type", "Product", "Product Code", "Brand", "NPD/EPD", "Owner", "Team",
     "Plan Date", "Given Date", "Actual Date",
     "Days Overdue (Given vs Today)", "Plan vs Actual (days)",
     "Report Date",
@@ -155,6 +156,7 @@ def main(dry_run: bool = False) -> None:
             continue  # skip cancelled products
 
         product_code = get_cell(row, COL_PRODUCT_CODE)
+        npd_epd      = get_cell(row, COL_NPD_EPD) or "NPD"
         npd_owner    = get_cell(row, COL_NPD_OWNER) or "Unknown"
 
         # ── Pending: sequential chain LMN → OPQ → RST → UVW → XYZ ─────
@@ -182,7 +184,7 @@ def main(dry_run: bool = False) -> None:
 
             breach_rows.append([
                 "Pending (Not Delivered)",
-                product, product_code, brand, team_owner, team_label,
+                product, product_code, brand, npd_epd, team_owner, team_label,
                 plan_date.strftime("%d-%b") if plan_date else "",
                 given_date.strftime("%d-%b") if given_date else "",
                 "",
@@ -198,7 +200,7 @@ def main(dry_run: bool = False) -> None:
             days_late = (overall_act - overall_plan).days
             breach_rows.append([
                 "Delivered Late",
-                product, product_code, brand, npd_owner, "Overall",
+                product, product_code, brand, npd_epd, npd_owner, "Overall",
                 overall_plan.strftime("%d-%b"),
                 "",
                 overall_act.strftime("%d-%b"),
@@ -211,13 +213,13 @@ def main(dry_run: bool = False) -> None:
     seen: dict = {}
     for r in breach_rows:
         code_or_name = r[2] if r[2] and r[2] != "—" else r[1]
-        key = (r[4], code_or_name)  # owner, product_code (fallback to name if no code)
+        key = (r[5], code_or_name)  # owner (r[5]), product_code (fallback to name if no code)
         existing = seen.get(key)
         if existing is None:
             seen[key] = r
         else:
-            curr_days = int(r[9])        if r[9].lstrip("-").isdigit()        else 0
-            prev_days = int(existing[9]) if existing[9].lstrip("-").isdigit() else 0
+            curr_days = int(r[10])        if r[10].lstrip("-").isdigit()        else 0
+            prev_days = int(existing[10]) if existing[10].lstrip("-").isdigit() else 0
             if curr_days < prev_days:
                 seen[key] = r
     breach_rows = list(seen.values())
@@ -232,15 +234,15 @@ def main(dry_run: bool = False) -> None:
         print(f"{'Product':<30} {'Code':<12} {'Owner':<12} {'Team':<22} {'Given':<10} {'Days Overdue (vs Today)'}")
         print("-" * 110)
         for r in pending:
-            # r: Type, Product, ProductCode, Brand, Owner, Team, PlanDate, GivenDate, _, DaysOverdue, PlanVsActual, ReportDate
-            print(f"{r[1]:<30} {r[2]:<12} {r[4]:<12} {r[5]:<22} {r[7]:<10} {r[9]}")
+            # r: Type, Product, ProductCode, Brand, NPD/EPD, Owner, Team, PlanDate, GivenDate, _, DaysOverdue, PlanVsActual, ReportDate
+            print(f"{r[1]:<30} {r[2]:<12} {r[4]:<5} {r[5]:<12} {r[6]:<22} {r[8]:<10} {r[10]}")
         print(f"\n{'='*110}")
         print(f"DELIVERED LATE (actual > given commitment): {len(late)}")
         print(f"{'='*110}")
-        print(f"{'Product':<30} {'Code':<12} {'Owner':<12} {'Team':<22} {'Given':<10} {'Actual':<10} {'Given→Actual':<15} {'Plan→Actual'}")
+        print(f"{'Product':<30} {'Code':<12} {'Type':<5} {'Owner':<12} {'Team':<22} {'Given':<10} {'Actual':<10} {'Given→Actual':<15} {'Plan→Actual'}")
         print("-" * 110)
         for r in late:
-            print(f"{r[1]:<30} {r[2]:<12} {r[4]:<12} {r[5]:<22} {r[7]:<10} {r[8]:<10} {r[9]:<15} {r[10]}")
+            print(f"{r[1]:<30} {r[2]:<12} {r[4]:<5} {r[5]:<12} {r[6]:<22} {r[8]:<10} {r[9]:<10} {r[10]:<15} {r[11]}")
         return
 
     if not breach_rows:
