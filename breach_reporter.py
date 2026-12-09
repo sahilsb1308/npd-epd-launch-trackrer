@@ -39,20 +39,19 @@ COL_DESIGNER     = 3   # D — Designer
 COL_NPD_EPD      = 4   # E — NPD or EPD
 COL_PRODUCT_NAME = 5   # F
 COL_PRODUCT_CODE = 6   # G
-COL_OVERALL_PLAN = 23  # X — plan delivery date at WH
-COL_OVERALL_ACT  = 24  # Y — actual delivery date at WH
-COL_CANCELLED    = 31  # AF — cancelled flag
+COL_OVERALL_PLAN = 24  # Y — plan delivery date at WH
+COL_OVERALL_ACT  = 25  # Z — actual delivery date at WH
+COL_CANCELLED    = 32  # AG — cancelled flag
 
 # (team_label, plan_col, given_col, actual_col, owner_col, prereq_actual_col) — 0-based
-# New sheet structure: each team has 2 cols only (plan + actual, no separate given date)
-# given_col == plan_col since there is no separate given date column
-# Sequential chain: L→M (NPD) → N→O (Content) → P→Q (Legal) → R→S (Design) → T→V (China)
+# Sheet cols shifted +1 (a column was inserted around L).
+# Sequential chain: M→N (NPD) → O→P (Content) → Q→R (Legal) → S→T (Design) → U→W (China)
 TEAMS = [
-    ("NPD Team",           11, 11, 12, COL_NPD_OWNER,   None),  # L=plan, M=actual — no prereq
-    ("Content Team",       13, 13, 14, COL_CONTENT_OWN, 12),    # N=plan, O=actual — prereq: M
-    ("Legal",              15, 15, 16, COL_NPD_OWNER,   14),    # P=plan, Q=actual — prereq: O
-    ("Design Team",        17, 17, 18, COL_DESIGNER,    16),    # R=plan, S=actual — prereq: Q
-    ("Ready Date (China)", 19, 19, 21, COL_NPD_OWNER,   18),    # T=plan, V=actual — prereq: S
+    ("NPD Team",           12, 12, 13, COL_NPD_OWNER,   None),  # M=plan, N=actual — no prereq
+    ("Content Team",       14, 14, 15, COL_CONTENT_OWN, 13),    # O=plan, P=actual — prereq: N
+    ("Legal",              16, 16, 17, COL_NPD_OWNER,   15),    # Q=plan, R=actual — prereq: P
+    ("Design Team",        18, 18, 19, COL_DESIGNER,    17),    # S=plan, T=actual — prereq: R
+    ("Ready Date (China)", 20, 20, 22, COL_NPD_OWNER,   19),    # U=plan, W=actual — prereq: T
 ]
 
 # ─── AUTOMATION TAB HEADERS ───────────────────────────────────────────────────
@@ -76,7 +75,7 @@ def parse_date(val: str) -> Optional[date]:
     val = re.sub(r"-+", "-", val)
 
     current_year = datetime.now().year
-    for fmt in ("%d-%b", "%d-%B", "%d-%b-%Y", "%d-%B-%Y", "%d-%m-%Y", "%Y-%m-%d"):
+    for fmt in ("%d-%b%y", "%d-%B%y", "%d-%b", "%d-%B", "%d-%b-%Y", "%d-%B-%Y", "%d-%m-%Y", "%Y-%m-%d"):
         try:
             parsed = datetime.strptime(val, fmt)
             if parsed.year == 1900:
