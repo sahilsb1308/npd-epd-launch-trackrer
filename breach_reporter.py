@@ -178,6 +178,16 @@ def main(dry_run: bool = False) -> None:
             elif not given_date and plan_date and plan_date < today:
                 # Given date not set but plan date passed — flag as pending, no days count
                 days_overdue = ""
+            elif team_label == "Ready Date (China)":
+                # Sequential chain met, W blank, date in future — record as China Open
+                breach_rows.append([
+                    "China Open",
+                    product, product_code, brand, npd_epd, team_owner, team_label,
+                    plan_date.strftime("%d-%b") if plan_date else "",
+                    "", "", "", "",
+                    today.strftime("%d-%b-%Y"),
+                ])
+                continue
             else:
                 continue
 
@@ -212,7 +222,7 @@ def main(dry_run: bool = False) -> None:
     seen: dict = {}
     for r in breach_rows:
         code_or_name = r[2] if r[2] and r[2] != "—" else r[1]
-        key = (r[5], code_or_name)  # owner (r[5]), product_code (fallback to name if no code)
+        key = (r[5], r[6], code_or_name)  # owner, team, product — keeps different teams separate
         existing = seen.get(key)
         if existing is None:
             seen[key] = r
