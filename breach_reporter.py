@@ -160,14 +160,55 @@ def main(dry_run: bool = False) -> None:
 
         # ── Pending: sequential chain LMN → OPQ → RST → UVW → XYZ ─────
         for idx, (team_label, plan_col, given_col, actual_col, owner_col, prereq_col) in enumerate(TEAMS):
-            # Skip if any earlier stage in the chain hasn't delivered yet
-            if any(not parse_date(get_cell(row, TEAMS[j][3])) for j in range(idx)):
-                continue
-
             plan_date   = parse_date(get_cell(row, plan_col))
             given_date  = parse_date(get_cell(row, given_col))
             actual_date = parse_date(get_cell(row, actual_col))
             team_owner  = get_cell(row, owner_col) or "Unknown"
+
+            # China: always write a row if W is blank and plan date exists,
+            # even when upstream teams haven't delivered yet (chain not met).
+            if team_label == "Ready Date (China)":
+                if actual_date or not plan_date:
+                    continue  # already delivered or no plan date
+                chain_met = not any(not parse_date(get_cell(row, TEAMS[j][3])) for j in range(idx))
+                if chain_met:
+                    if given_date and given_date < today:
+                        days_overdue = str((today - given_date).days)
+                    elif not given_date and plan_date and plan_date < today:
+                        days_overdue = ""
+                    elif plan_date >= today:
+                        # Future — China Open
+                        breach_rows.append([
+                            "China Open",
+                            product, product_code, brand, npd_epd, team_owner, team_label,
+                            plan_date.strftime("%d-%b"), "", "", "", "",
+                            today.strftime("%d-%b-%Y"),
+                        ])
+                        continue
+                    else:
+                        days_overdue = ""
+                    breach_rows.append([
+                        "Pending (Not Delivered)",
+                        product, product_code, brand, npd_epd, team_owner, team_label,
+                        plan_date.strftime("%d-%b"),
+                        given_date.strftime("%d-%b") if given_date else "",
+                        "", days_overdue, "",
+                        today.strftime("%d-%b-%Y"),
+                    ])
+                else:
+                    # Upstream chain not met — W still blank, track as blocked
+                    days_overdue = str((today - plan_date).days) if plan_date < today else ""
+                    breach_rows.append([
+                        "China Blocked",
+                        product, product_code, brand, npd_epd, team_owner, team_label,
+                        plan_date.strftime("%d-%b"), "", "", days_overdue, "",
+                        today.strftime("%d-%b-%Y"),
+                    ])
+                continue
+
+            # Skip if any earlier stage in the chain hasn't delivered yet
+            if any(not parse_date(get_cell(row, TEAMS[j][3])) for j in range(idx)):
+                continue
 
             if actual_date:
                 continue  # already delivered
@@ -178,16 +219,6 @@ def main(dry_run: bool = False) -> None:
             elif not given_date and plan_date and plan_date < today:
                 # Given date not set but plan date passed — flag as pending, no days count
                 days_overdue = ""
-            elif team_label == "Ready Date (China)":
-                # Sequential chain met, W blank, date in future — record as China Open
-                breach_rows.append([
-                    "China Open",
-                    product, product_code, brand, npd_epd, team_owner, team_label,
-                    plan_date.strftime("%d-%b") if plan_date else "",
-                    "", "", "", "",
-                    today.strftime("%d-%b-%Y"),
-                ])
-                continue
             else:
                 continue
 
